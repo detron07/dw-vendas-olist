@@ -1,0 +1,24 @@
+# Dados brutos do Kaggle (CSVs ignorados no Git)
+data/raw/*.csv
+data/raw/*.zip
+
+# Variáveis de ambiente
+.env
+
+# Ambientes virtuais e cache Python
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# IDEs e Sistema Operacional
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Volumes locais do Docker (caso mapeados)
+pgdata/
