@@ -27,11 +27,20 @@ dim_tempo ──┘  (role-playing: data de compra e data de entrega)
 
 ## Como rodar
 
-**1. Dataset.** O Kaggle exige login: baixe o zip pelo botão *Download* da página do dataset
-e descompacte os CSVs em `data/raw/` (eles não vão para o Git).
+**1. Dataset.** Baixe e extraia o dataset público do Kaggle diretamente em `data/raw/` (os CSVs são ignorados pelo Git):
+
+Linux / macOS / Git Bash:
 
 ```bash
-unzip ~/Downloads/archive.zip -d data/raw/
+curl -L -f -o data/raw/olist.zip https://www.kaggle.com/api/v1/datasets/download/olistbr/brazilian-ecommerce
+tar -xf data/raw/olist.zip -C data/raw && rm data/raw/olist.zip
+```
+
+Windows (PowerShell):
+
+```powershell
+curl.exe -L -f -o data/raw/olist.zip https://www.kaggle.com/api/v1/datasets/download/olistbr/brazilian-ecommerce
+tar.exe -xf data/raw/olist.zip -C data/raw; Remove-Item data/raw/olist.zip
 ```
 
 **2. Ambiente Python.**
