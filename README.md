@@ -1,0 +1,83 @@
+# DW Vendas Olist — Esquema Estrela + ETL
+
+Data Warehouse construído a partir do dataset público
+[Brazilian E-Commerce (Olist)](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce):
+as 9 tabelas OLTP originais viram um **Esquema Estrela** com 5 dimensões e 1 fato no PostgreSQL.
+
+```
+dim_tempo ─┐                ┌─ dim_produto
+dim_cliente ┼── fato_vendas ─┼─ dim_vendedor
+            │  (1 linha por  └─ dim_pagamento
+            │  item de pedido)
+dim_tempo ──┘  (role-playing: data de compra e data de entrega)
+```
+
+## Estrutura
+
+| Caminho | Conteúdo |
+|---|---|
+| `sql/01_ddl.sql` | Criação das tabelas (dimensões → fato), PKs, FKs, índices e registros sentinela `-1` |
+| `etl/extract.py` | Leitura dos 9 CSVs |
+| `etl/transform.py` | Limpeza, colunas derivadas, chaves substitutas e as 3 pegadinhas da Olist |
+| `etl/load.py` | Recria o esquema e carrega tudo via `COPY` numa única transação |
+| `etl/validate.py` | Confere a carga contra os CSVs (contagens, somas, integridade) |
+| `sql/02_consultas_olap.sql` | 8 consultas analíticas (ROLLUP, window functions, FILTER) |
+| `dashboard/app.py` | Dashboard Streamlit conectado ao DW |
+| `docs/relatorio_etl.md` | Números da limpeza, gerados automaticamente a cada execução do ETL |
+
+## Como rodar
+
+**1. Dataset.** O Kaggle exige login: baixe o zip pelo botão *Download* da página do dataset
+e descompacte os CSVs em `data/raw/` (eles não vão para o Git).
+
+```bash
+unzip ~/Downloads/archive.zip -d data/raw/
+```
+
+**2. Ambiente Python.**
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+**3. Banco.** Se a porta 5432 já estiver em uso na sua máquina, copie `.env.example` para `.env`
+e troque `POSTGRES_PORT` para `5433`.
+
+```bash
+docker compose up -d
+```
+
+**4. ETL, validação e consultas.**
+
+```bash
+python -m etl.main          # extrai, transforma e carrega (~10 s)
+python -m etl.validate      # 24 checagens CSV x DW; sai com erro se alguma falhar
+psql -h localhost -p 5432 -U admin -d dw_olist -f sql/02_consultas_olap.sql
+```
+
+`python -m etl.main --sem-carga` roda só extração e transformação, sem precisar do banco.
+
+**5. Dashboard.**
+
+```bash
+streamlit run dashboard/app.py
+```
+
+## Regras de transformação
+
+| Problema na origem | Tratamento |
+|---|---|
+| **Pagamentos múltiplos** (2.961 pedidos, até 29 pagamentos) | Um pagamento principal por pedido: o de maior valor (empate → menor `payment_sequential`). Pedido sem pagamento → `sk_tipo_pagamento = -1` |
+| **Avaliações duplicadas** (547 pedidos) | Mantém a avaliação mais recente (`review_answer_timestamp`) |
+| **Pedidos sem data de entrega** (2.454 itens) | `sk_tempo_entrega = -1` (sentinela "Não Entregue") e `dias_para_entrega`/`dias_atraso` = `NULL`. A regra segue a data, não o status (há 8 pedidos "delivered" sem data) |
+| Categoria nula (610 produtos) | `'Não Informado'` |
+| Cidades sujas nos vendedores (`lages - sc`, `sbc/sp`, `04482255`, e-mail) | Remove sufixos de UF/barras; valores inválidos ou siglas são recuperados pelo CEP na tabela de geolocalização |
+| Cliente com vários `customer_id` | Uma linha por `customer_unique_id`, com o endereço do pedido mais recente |
+
+Sem os dois primeiros tratamentos, o JOIN de `order_items` com pagamentos e avaliações geraria
+117.329 linhas em vez de 112.650 e inflaria o faturamento em R$ 647 mil.
+
+Colunas derivadas: `regiao` (UF → região do IBGE), `valor_total_item` (preço + frete),
+`dias_para_entrega` (entrega − compra) e `dias_atraso` (entrega − estimativa; > 0 = atrasado).
