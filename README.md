@@ -63,7 +63,8 @@ docker compose up -d
 ```bash
 python -m etl.main          # extrai, transforma e carrega (~10 s)
 python -m etl.validate      # 24 checagens CSV x DW; sai com erro se alguma falhar
-psql -h localhost -p 5432 -U admin -d dw_olist -f sql/02_consultas_olap.sql
+docker cp .\sql\02_consultas_olap.sql dw_olist_db:/tmp/02_consultas_olap.sql
+docker compose exec postgres psql -U admin -d dw_olist -v ON_ERROR_STOP=1 -f /tmp/02_consultas_olap.sql
 ```
 
 `python -m etl.main --sem-carga` roda só extração e transformação, sem precisar do banco.
