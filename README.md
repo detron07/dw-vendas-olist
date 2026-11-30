@@ -25,6 +25,42 @@ dim_tempo ──┘  (role-playing: data de compra e data de entrega)
 | `dashboard/app.py` | Dashboard Streamlit conectado ao DW |
 | `docs/relatorio_etl.md` | Números da limpeza, gerados automaticamente a cada execução do ETL |
 
+## Pré-requisitos no Windows
+
+**Antes de executar qualquer etapa do projeto, instale o WSL 2 e o Docker Desktop.**
+
+### 1. Instale o WSL 2
+
+Abra o **PowerShell como administrador** e execute:
+
+```powershell
+wsl --install
+```
+
+Reinicie o computador se o Windows solicitar. Se o WSL já estiver instalado, execute `wsl --update` e confira o estado com `wsl --status`.
+
+### 2. Instale o Docker Desktop
+
+No PowerShell, execute:
+
+```powershell
+winget install --id Docker.DockerDesktop --exact
+```
+
+Se o `winget` estiver indisponível, use o [instalador do Docker Desktop para Windows](https://www.docker.com/products/docker-desktop/).
+
+### 3. Abra o Docker Desktop e confira a conexão
+
+Abra o **Docker Desktop** pelo menu Iniciar, conclua a configuração inicial e confirme que a opção **Use the WSL 2 based engine** está habilitada nas configurações. Aguarde o motor do Docker iniciar e, no PowerShell, execute:
+
+```powershell
+docker info
+```
+
+A seção `Server` deve aparecer sem erro de conexão. **Mantenha o Docker Desktop em execução** enquanto estiver usando o projeto.
+
+O Docker executa o PostgreSQL. O ETL e o dashboard são executados com Python no Windows. Rode os comandos abaixo na pasta que contém o arquivo `docker-compose.yml`.
+
 ## Como rodar
 
 **1. Dataset.** Baixe e extraia o dataset público do Kaggle diretamente em `data/raw/` (os CSVs são ignorados pelo Git):
@@ -45,6 +81,16 @@ tar.exe -xf data/raw/olist.zip -C data/raw; Remove-Item data/raw/olist.zip
 
 **2. Ambiente Python.**
 
+Windows (PowerShell):
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+```
+
+Linux / macOS:
+
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
@@ -58,12 +104,12 @@ e troque `POSTGRES_PORT` para `5433`.
 docker compose up -d
 ```
 
-**4. ETL, validação e consultas.**
+**4. ETL, validação e consultas.** Aguarde o contêiner `dw_olist_db` aparecer como `healthy` antes de executar a carga.
 
 ```bash
 python -m etl.main          # extrai, transforma e carrega (~10 s)
 python -m etl.validate      # 24 checagens CSV x DW; sai com erro se alguma falhar
-docker cp .\sql\02_consultas_olap.sql dw_olist_db:/tmp/02_consultas_olap.sql
+docker cp ./sql/02_consultas_olap.sql dw_olist_db:/tmp/02_consultas_olap.sql
 docker compose exec postgres psql -U admin -d dw_olist -v ON_ERROR_STOP=1 -f /tmp/02_consultas_olap.sql
 ```
 
