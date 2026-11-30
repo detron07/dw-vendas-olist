@@ -1,0 +1,10 @@
+# Mesmo azul da série principal dos gráficos (filtros e destaques combinam com os dados).
+# Seções separadas mantêm a troca automática claro/escuro conforme o sistema.
+[theme.light]
+primaryColor = "#257de0"
+
+[theme.dark]
+primaryColor = "#338ced"
+
+[browser]
+gatherUsageStats = false
